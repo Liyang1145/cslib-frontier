@@ -69,7 +69,7 @@ degree-to-sparsity compression over every prime-characteristic ring
    `1 ≤ (2 ^ r + 1) * ε + S * (k / n) ^ r` for `1 ≤ r ≤ k ≤ n`
    (`disjBool_sparsity_error_tradeoff`), and every probabilistic polynomial for `compBool n`
    satisfies `1 ≤ (2 ^ r + 1) * ε + S / 2 ^ (D - k) + S * Nat.choose D r * (k / n) ^ r` for
-   `1 ≤ r ≤ k ≤ D ≤ n` (`compBool_sparsity_error_tradeoff`). Both yield exponential lower bounds
+   `1 ≤ r ≤ k ≤ n` (`compBool_sparsity_error_tradeoff`). Both yield exponential lower bounds
    ruling out sparsity `f c * 2 ^ (d * n / c)` and error `f c / 2 ^ (e * n / c)` simultaneously
    (`not_exists_probPoly_disjBool`, `not_exists_probPoly_compBool`).
 3. **Basis sensitivity of `COMP_n` (ITCS 2025, Theorem 7):**
@@ -1573,17 +1573,17 @@ private theorem compBool_goodMass_lb {R : Type*} [CommRing R] {b : R}
   linarith
 
 /-- **Exact finite degree-free sparsity–error tradeoff for `COMP_n` over any commutative ring `R`**
-with `0` = false and any `b ≠ 0` = true: for every `1 ≤ r ≤ k ≤ D ≤ n`,
-`1 ≤ (2 ^ r + 1) * ε + S / 2 ^ (D - k) + S * Nat.choose D r * (k / n) ^ r`. -/
+with `0` = false and any `b ≠ 0` = true: for every `1 ≤ r ≤ k ≤ n` and cutoff `D`,
+`1 ≤ (2 ^ r + 1) * ε + S / 2 ^ (D - k) + S * Nat.choose D r * (k / n) ^ r`.
+When `D < k`, the heavy term is `S` because natural subtraction truncates to zero. -/
 theorem compBool_sparsity_error_tradeoff {R : Type*} [CommRing R] {b : R} (hb : b ≠ 0)
     {n S D k r : ℕ} {ε : ℝ} (P : ProbPoly R (Fin n ⊕ Fin n))
     (hS : P.SparsityLe S)
     (herr : P.ComputesWithError 0 b (compBool n) ε)
-    (hr1 : 1 ≤ r) (hrk : r ≤ k) (hkD : k ≤ D) (hDn : D ≤ n) :
+    (hr1 : 1 ≤ r) (hrk : r ≤ k) (hkn : k ≤ n) :
     1 ≤ ((2 : ℝ) ^ r + 1) * ε + (S : ℝ) / (2 : ℝ) ^ (D - k) +
       (S : ℝ) * (Nat.choose D r : ℝ) * ((k : ℝ) / (n : ℝ)) ^ r := by
   classical
-  have hkn : k ≤ n := hkD.trans hDn
   let subs : Finset (Finset (Fin n)) := (univ : Finset (Fin n)).powersetCard k
   have hsubs_pos : (0 : ℝ) < (#subs : ℝ) * (2 : ℝ) ^ n := by
     rw [card_powersetCard_fin_real]
@@ -1716,7 +1716,7 @@ theorem not_exists_probPoly_compBool {R : Type*} [CommRing R] {b : R} (hb : b �
   have hDn : D ≤ n := Nat.floor_le_of_le (by
     rw [div_le_iff₀ hc_pos, mul_comm (n : ℝ) c]
     exact mul_le_mul_of_nonneg_right hc_ge_ed hn_pos.le)
-  have htrade := compBool_sparsity_error_tradeoff hb P hS herr hr1 hrk hkD hDn
+  have htrade := compBool_sparsity_error_tradeoff hb (D := D) P hS herr hr1 hrk (hkD.trans hDn)
   obtain ⟨h2r_ge, hterm1⟩ := term1_exp_le_quarter_of_rMin P herr (fun _ => false)
     hr_ge_min hr_upper hε_bd
   have hS_F : (S : ℝ) ≤ F * (2 : ℝ) ^ (d * (n : ℝ) / c) :=

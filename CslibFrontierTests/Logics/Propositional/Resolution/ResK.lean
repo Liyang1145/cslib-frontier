@@ -311,6 +311,22 @@ theorem witness_blockSwitching :
   exact (Cslib.Probability.PMF.toOuterMeasure_toReal_pos_iff _ _).mpr
     ⟨ω₀, hnot, Cslib.Probability.PMF.mem_support_uniformOfFintype ω₀⟩
 
+/-- The finite hierarchy statement includes the first unsatisfiable instance, `n = 1`. -/
+example : ¬ (ResKHierarchy.resKHierarchyCNF 1 1).Satisfiable :=
+  (ResKHierarchy.resK_strict_hierarchy_exponential (k := 1) (n := 1) le_rfl le_rfl).1
+
+/-- The canonical-resolution bound applies just below the old `n ≥ 8` cutoff. -/
+example {s : ℕ} (h : (ResKHierarchy.resKHierarchyCNF 1 7).RefutableInSize s) :
+    1 ≤ 3 * s := by
+  simpa using
+    (ResKHierarchy.resolution_vs_res2_exponential_separation (n := 7) (by decide)).2.2.2 s h
+
+/-- The standalone quantitative bound also covers `k = 0`, with nonzero exponent at `n = 8`. -/
+example {s : ℕ} (h : ResK.RefutableInSize 0 (ResKHierarchy.resKHierarchyCNF 0 8) s) :
+    2 ≤ s := by
+  have hconst : 3 * ResKHierarchy.xorHeightConst 0 = 3 := by decide
+  simpa [hconst] using ResKHierarchy.resKHierarchyCNF_resK_size_ge h
+
 /-- Concrete non-vacuous instantiation of the `Res(1)` vs `Res(2)` separation at `n = 650`
 (yielding `8 ≤ 3 * s`, hence `s ≥ 3`) and the superpolynomial separation at `k = 2, d = 3`. -/
 theorem witness_resK_hierarchy :

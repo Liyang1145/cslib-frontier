@@ -204,12 +204,6 @@ theorem krichevskiiBound_of_one_le {n : ℕ} (hn : 1 ≤ n) :
     exact krichevskiiBound_one.trans (by decide)
   · simp only [krichevskiiBound, h, ↓reduceIte]
 
-/-- For `2 ≤ n`, `krichevskiiBound n` unfolds to
-`n * (Nat.log 2 n + 2) - 2 ^ (Nat.log 2 n + 1)`. -/
-theorem krichevskiiBound_of_two_le {n : ℕ} (hn : 2 ≤ n) :
-    krichevskiiBound n = n * (Nat.log 2 n + 2) - 2 ^ (Nat.log 2 n + 1) :=
-  krichevskiiBound_of_one_le (Nat.le_trans (by decide : 1 ≤ 2) hn)
-
 private theorem two_pow_succ_log_le_mul {n : ℕ} (hn : 1 ≤ n) :
     2 ^ (Nat.log 2 n + 1) ≤ n * (Nat.log 2 n + 2) := by
   have hle : 2 ^ Nat.log 2 n ≤ n := Nat.pow_log_le_self 2 (by omega)
@@ -223,7 +217,8 @@ theorem krichevskiiBound_pow_two (k : ℕ) : krichevskiiBound (2 ^ k) = k * 2 ^ 
   · have h2 : 2 ≤ 2 ^ (k + 1) := by
       calc 2 = 2 ^ 1 := rfl
         _ ≤ 2 ^ (k + 1) := Nat.pow_le_pow_right (by decide) (by omega)
-    rw [krichevskiiBound_of_two_le h2, Nat.log_pow one_lt_two (k + 1)]
+    rw [krichevskiiBound_of_one_le (Nat.le_trans (by decide : 1 ≤ 2) h2),
+      Nat.log_pow one_lt_two (k + 1)]
     have hpow : 2 ^ (k + 1 + 1) = 2 * 2 ^ (k + 1) := by rw [pow_succ']
     have hlin : (k + 1) * 2 ^ (k + 1) + 2 ^ (k + 1 + 1) = 2 ^ (k + 1) * (k + 1 + 2) := by
       rw [hpow]
@@ -240,7 +235,7 @@ private theorem krichevskiiBound_eq_on_interval {m q : ℕ} (hm_lo : 2 ^ q ≤ m
       (Nat.pow_le_pow_right (by decide : 0 < 2) hq).trans hm_lo
     have hlog : Nat.log 2 m = q :=
       Nat.log_eq_iff (Or.inr (by omega)) |>.mpr ⟨hm_lo, hlt⟩
-    rw [krichevskiiBound_of_two_le hm2, hlog]
+    rw [krichevskiiBound_of_one_le (Nat.le_trans (by decide : 1 ≤ 2) hm2), hlog]
   · rw [krichevskiiBound_pow_two (q + 1)]
     have hlin : (q + 1) * 2 ^ (q + 1) + 2 ^ (q + 1) = 2 ^ (q + 1) * (q + 2) := by ring
     omega
@@ -285,7 +280,7 @@ theorem krichevskiiBound_recurrence {n : ℕ} (hn : 2 ≤ n) :
         _ ≤ (n - n / 2) * (q + 1) := by nlinarith
     have hN_pos : 2 ^ (q + 1) ≤ n * (q + 2) := two_pow_succ_log_le_mul (by omega)
     have hkN : krichevskiiBound n = n * (q + 2) - 2 ^ (q + 1) :=
-      krichevskiiBound_of_two_le hn
+      krichevskiiBound_of_one_le (Nat.le_trans (by decide : 1 ≤ 2) hn)
     have h2pow : 2 ^ (q + 1) = 2 ^ q + 2 ^ q := by rw [pow_succ', two_mul]
     have halg : (n / 2) * (q + 1) + (n - n / 2) * (q + 1) + n = n * (q + 2) := by
       have hsplit : n / 2 + (n - n / 2) = n := Nat.add_sub_of_le (Nat.div_le_self n 2)
@@ -341,7 +336,7 @@ theorem n_mul_logb_le_krichevskiiBound (n : ℕ) :
       ring
     rw [hrhs] at hconv
     have hlog2_pos : 0 < Real.log 2 := Real.log_pos one_lt_two
-    have hk_nat := krichevskiiBound_of_two_le hn2
+    have hk_nat := krichevskiiBound_of_one_le (Nat.le_trans (by decide : 1 ≤ 2) hn2)
     have hle_cast : 2 ^ (Nat.log 2 n + 1) ≤ n * (Nat.log 2 n + 2) :=
       two_pow_succ_log_le_mul (by omega)
     have hk_real : (krichevskiiBound n : ℝ) = (n : ℝ) * ((q : ℝ) + 2) - (2 : ℝ) ^ (q + 1) := by
@@ -402,7 +397,7 @@ private theorem sum_ge_krichevskiiBound_of_kraft_le_one {n : ℕ} (d : Fin n →
         _ ≤ (2 : ℝ) ^ (q + 1) * 1 := mul_le_mul_of_nonneg_left hkraft (by positivity)
         _ = (2 : ℝ) ^ (q + 1) := mul_one _
     have hk_eq : krichevskiiBound n + 2 ^ (q + 1) = n * (q + 2) := by
-      rw [krichevskiiBound_of_two_le hn2]
+      rw [krichevskiiBound_of_one_le (Nat.le_trans (by decide : 1 ≤ 2) hn2)]
       exact Nat.sub_add_cancel (two_pow_succ_log_le_mul (by omega))
     have hreal : (krichevskiiBound n : ℝ) ≤ (∑ i : Fin n, d i : ℕ) := by cast_linarith
     exact_mod_cast hreal

@@ -46,10 +46,14 @@ example :
     eformulaSize (threshold 1 2) = 0 ∧
     eformulaSize (threshold 3 2) = 5 ∧
     eformulaSize (threshold 16 2) = 64 := by
-  simp only [eformulaSize_threshold_two, krichevskiiBound_zero, krichevskiiBound_one,
+  simp only [eformulaSize_threshold_two, krichevskiiBound_zero,
+    krichevskiiBound_of_one_le (by decide : 1 ≤ 1),
     krichevskiiBound_of_two_le (by decide : 2 ≤ 3),
     krichevskiiBound_of_two_le (by decide : 2 ≤ 16)]
   norm_cast
+
+-- The closed-form bound reduces on a non-power-of-two input from another module.
+example : krichevskiiBound 5 = 12 := by decide
 
 /-- Non-monotone boundary check: negation has `eformulaSize = ⊤` (not `0`). -/
 example : eformulaSize (fun x : BitString 1 => !(x 0)) = ⊤ := by

@@ -181,7 +181,7 @@ private theorem leafSize_bind {σ : Signature} {n m : ℕ} (F : Formula σ n)
 /-- Exact Krichevskii–Hansel bound `T(n)` for the monotone formula leaf size of `threshold n 2`:
 `0` for `n ≤ 1`, and `n * (Nat.log 2 n + 2) - 2 ^ (Nat.log 2 n + 1)` for `2 ≤ n`
 ([Hansel1964], [Krichevskii1964]). -/
-def krichevskiiBound (n : ℕ) : ℕ :=
+@[expose] def krichevskiiBound (n : ℕ) : ℕ :=
   if n ≤ 1 then 0 else n * (Nat.log 2 n + 2) - 2 ^ (Nat.log 2 n + 1)
 
 /-- At `n = 0`, `krichevskiiBound 0 = 0`. -/
@@ -194,13 +194,21 @@ theorem krichevskiiBound_one : krichevskiiBound 1 = 0 := by
   unfold krichevskiiBound
   rfl
 
+/-- For positive `n`, the Krichevskii–Hansel bound is the closed form
+`n * (Nat.log 2 n + 2) - 2 ^ (Nat.log 2 n + 1)`. At `n = 1` the subtraction is `2 - 2`. -/
+theorem krichevskiiBound_of_one_le {n : ℕ} (hn : 1 ≤ n) :
+    krichevskiiBound n = n * (Nat.log 2 n + 2) - 2 ^ (Nat.log 2 n + 1) := by
+  by_cases h : n ≤ 1
+  · have h₁ : n = 1 := le_antisymm h hn
+    subst n
+    exact krichevskiiBound_one.trans (by decide)
+  · simp only [krichevskiiBound, h, ↓reduceIte]
+
 /-- For `2 ≤ n`, `krichevskiiBound n` unfolds to
 `n * (Nat.log 2 n + 2) - 2 ^ (Nat.log 2 n + 1)`. -/
 theorem krichevskiiBound_of_two_le {n : ℕ} (hn : 2 ≤ n) :
-    krichevskiiBound n = n * (Nat.log 2 n + 2) - 2 ^ (Nat.log 2 n + 1) := by
-  unfold krichevskiiBound
-  have hnot : ¬n ≤ 1 := by omega
-  simp only [hnot, ↓reduceIte]
+    krichevskiiBound n = n * (Nat.log 2 n + 2) - 2 ^ (Nat.log 2 n + 1) :=
+  krichevskiiBound_of_one_le (Nat.le_trans (by decide : 1 ≤ 2) hn)
 
 private theorem two_pow_succ_log_le_mul {n : ℕ} (hn : 1 ≤ n) :
     2 ^ (Nat.log 2 n + 1) ≤ n * (Nat.log 2 n + 2) := by

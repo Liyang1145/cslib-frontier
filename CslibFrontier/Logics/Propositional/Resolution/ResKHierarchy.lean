@@ -107,7 +107,7 @@ below are presented as self-contained formalizations in this library's exact mod
   switching lemma for `j`-DNFs (`j ≤ k`).
 * `Cslib.Logic.PL.ResKHierarchy.resK_size_lower_bound_xorLiftCNF`: parametric `2 ^ b` DAG-like
   `Res(k)` size lower bound from a `W`-pebble `DuplicatorStrategy`.
-* `Cslib.Logic.PL.ResKHierarchy.resK_strict_hierarchy_exponential`: for every `k ≥ 1` and `n ≥ 1`,
+* `Cslib.Logic.PL.ResKHierarchy.resK_strict_hierarchy_exponential`: for every `n ≥ 1`,
   `O_k(n³)` `Res(k + 1)` refutation vs. `2 ^ Ω_k(n)` DAG-like `Res(k)` lower bound on
   `resKHierarchyCNF k n`.
 * `Cslib.Logic.PL.ResKHierarchy.resK_strict_hierarchy_superpolynomial`: strict infinite separation
@@ -2061,12 +2061,12 @@ theorem resKHierarchyCNF_resK_size_ge {k n s : ℕ}
     rw [hb, pow_zero]
     exact hls.trans hlen
 
-/-- **Strict infinite exponential `Res(k) ⊊ Res(k + 1)` hierarchy theorem**: for every `k ≥ 1`
-and `n ≥ 1`, `resKHierarchyCNF k n` is an explicit unsatisfiable `(3 * (k + 1))`-CNF that admits
+/-- **Finite quantitative `Res(k)` versus `Res(k + 1)` bounds**: for every `n ≥ 1`,
+`resKHierarchyCNF k n` is an explicit unsatisfiable `(3 * (k + 1))`-CNF that admits
 a cubic-in-`n` DAG-like `Res(k + 1)` refutation (`≤ resKUpperConst k * n ^ 3` lines), while every
 DAG-like `Res(k)` refutation requires exponential size at least
 `2 ^ ((n / 2 - 1) / (3 * xorHeightConst k))`. -/
-theorem resK_strict_hierarchy_exponential {k n : ℕ} (_hk : 1 ≤ k) (hn : 1 ≤ n) :
+theorem resK_strict_hierarchy_exponential {k n : ℕ} (hn : 1 ≤ n) :
     ¬ (resKHierarchyCNF k n).Satisfiable ∧
     (∀ c ∈ resKHierarchyCNF k n, c.width ≤ 3 * (k + 1)) ∧
     ResK.RefutableInSize (k + 1) (resKHierarchyCNF k n) (resKUpperConst k * n ^ 3) ∧
@@ -2107,13 +2107,15 @@ theorem resK_strict_hierarchy_superpolynomial {k : ℕ} (hk : 1 ≤ k) (d : ℕ)
       ¬ ResK.RefutableInSize k (resKHierarchyCNF k n) (n ^ d) := by
   let D := 3 * xorHeightConst k
   have hDpos : 1 ≤ D := by
-    have : 0 < D := by simp only [D, xorHeightConst]; positivity
-    omega
+    dsimp only [D, xorHeightConst]
+    exact Nat.mul_pos (by decide)
+      (Nat.mul_pos (Nat.pow_pos (Nat.add_pos_left hk 2))
+        (Nat.pow_pos (Nat.mul_pos (by decide) (Nat.add_pos_left hk 1))))
   obtain ⟨m₀, hm₀⟩ := Filter.eventually_atTop.mp
     (eventually_mul_add_one_pow_lt_pow (((2 * D + 4 : ℕ) : ℝ) ^ d) d (by norm_num : (1 : ℝ) < 2))
   refine ⟨max 8 (2 * (D * m₀ + 2)), fun n hn => ?_⟩
   obtain ⟨hunsat, hwidth, hupper, hlower⟩ :=
-    resK_strict_hierarchy_exponential hk (n := n) (by omega)
+    resK_strict_hierarchy_exponential (k := k) (n := n) (by omega)
   refine ⟨hunsat, hwidth, hupper, fun href => ?_⟩
   have hlb := hlower _ href
   let m := (n / 2 - 1) / D

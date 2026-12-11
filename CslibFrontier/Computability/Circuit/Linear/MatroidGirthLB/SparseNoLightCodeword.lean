@@ -8,21 +8,29 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Computability.Circuit.Linear.MatroidGirthLB.BernoulliMatrix
-import CslibFrontier.Foundations.Data.Code.HammingBound
 import Mathlib.Analysis.Complex.ExponentialBounds
-import Mathlib.Analysis.SpecificLimits.Basic
+import CslibFrontier.Tactic.RealLog
 
 /-!
 # Light codeword probabilities for sparse Bernoulli matrices
 
 A sparse random binary matrix should map each nonzero vector to a word whose weight depends on
 the weight of the input. The two ranges are separated at `p * wt(b) = 1 / 2`. The existing
-Bernoulli matrix tail bound then gives a decaying bound for either range. Summation by input
-weight in the small range and a union bound over all vectors in the large range bound the
+Bernoulli matrix tail bound gives a decaying bound in either range. A binary generating function
+in the small range and a union bound over all vectors in the large range bound the
 probability of any nonzero input producing a light word.
 
 This formalizes the finite probabilistic S2 claim proposed in CSLib Frontier issue #13414. It
 does not assert a circuit lower bound.
+
+## Main definitions
+
+* `NoLightCodeword`: a weight threshold for all nonzero inputs.
+
+## Main results
+
+* `bernoulliMatrixDist_prob_not_noLightCodeword`: the failure probability for a sparse Bernoulli
+  matrix at positive input dimension.
 -/
 
 public section
@@ -42,16 +50,9 @@ private theorem exp_neg_two_mul_le_sparse {x : ℝ} (hx : 0 ≤ x) (hhalf : x �
     nlinarith [mul_nonneg hx (show 0 ≤ 1 - 2 * x by linarith)]
   exact hprod.trans (mul_le_mul_of_nonneg_left he hn)
 
-private theorem exp_neg_two_mul_le_half {x : ℝ} (hx : 1 / 2 ≤ x) :
-    Real.exp (-2 * x) ≤ 1 / 2 := by
-  have he : 1 + 2 * x ≤ Real.exp (2 * x) := by
-    simpa only [add_comm] using Real.add_one_le_exp (2 * x)
-  rw [show -2 * x = -(2 * x) by ring, Real.exp_neg, ← one_div]
-  exact (div_le_div_iff_of_pos_left (by norm_num) (Real.exp_pos _) (by norm_num)).2 (by linarith)
-
 /-- A single input vector is unlikely to map to a word lighter than either its weight-dependent
 threshold or one eighth of the output length. -/
-theorem bernoulliMatrixDist_prob_lt_min_weight {Q n : ℕ} {p : ℝ} (hp : 0 ≤ p)
+private theorem bernoulliMatrixDist_prob_lt_min_weight {Q n : ℕ} {p : ℝ} (hp : 0 ≤ p)
     (hphalf : p ≤ 1 / 2) (b : Fin n → ZMod 2) :
     (bernoulliMatrixDist Q n p hp (by linarith)).prob
         (fun A => (hammingWeight (A.mulVec b) : ℝ) <
@@ -65,11 +66,10 @@ theorem bernoulliMatrixDist_prob_lt_min_weight {Q n : ℕ} {p : ℝ} (hp : 0 ≤
   let D := bernoulliMatrixDist Q n p hp (by linarith : p ≤ 1)
   change D.prob (fun A => (hammingWeight (A.mulVec b) : ℝ) < a) ≤
     if x ≤ 1 / 2 then Real.exp (-(Q : ℝ) * x / 16) else Real.exp (-(Q : ℝ) / 32)
-  have htail : D.prob (fun A => (hammingWeight (A.mulVec b) : ℝ) ≤ a) ≤
-      Real.exp (a * Real.log 2 - (Q : ℝ) * q / 2) := by
-    simpa only [D, q, add_zero] using
-      (bernoulliMatrixDist_prob_weight_le (m := Q) hp hphalf b 0 a)
+  have htail := bernoulliMatrixDist_prob_weight_le (m := Q) hp hphalf b 0 a
+  simp only [add_zero] at htail
   refine (D.prob_mono (fun _ h => h.le)).trans (htail.trans ?_)
+  change Real.exp (a * Real.log 2 - (Q : ℝ) * q / 2) ≤ _
   have hx : 0 ≤ x := mul_nonneg hp (Nat.cast_nonneg _)
   have ha : 0 ≤ a := le_min (by positivity) (by positivity)
   have hQ : 0 ≤ (Q : ℝ) := Nat.cast_nonneg Q
@@ -86,34 +86,16 @@ theorem bernoulliMatrixDist_prob_lt_min_weight {Q n : ℕ} {p : ℝ} (hp : 0 ≤
     exact Real.exp_le_exp.mpr (by linarith)
   · have hq : 1 / 4 ≤ q := by
       dsimp only [q]
-      linarith [hbias.trans (exp_neg_two_mul_le_half (le_of_lt (not_le.mp hhalf)))]
+      have hmid := exp_neg_two_mul_le_sparse (x := 1 / 2) (by norm_num) le_rfl
+      have hmono : Real.exp (-2 * x) ≤ Real.exp (-2 * (1 / 2)) :=
+        Real.exp_le_exp.mpr (by linarith [lt_of_not_ge hhalf])
+      linarith [hbias.trans (hmono.trans hmid)]
     have hQq := mul_le_mul_of_nonneg_left hq hQ
     have ha_le : a ≤ (Q : ℝ) / 8 := min_le_right _ _
     exact Real.exp_le_exp.mpr (by linarith)
 
-
 open scoped BigOperators
 open Finset
-
-private theorem weight_sphere_card (n w : ℕ) :
-    ((univ : Finset (Fin n → ZMod 2)).filter (fun b => hammingWeight b = w)).card =
-      n.choose w := by
-  simpa only [hammingWeight_eq_hammingNorm, hammingDist_zero_left, Fintype.card_fin,
-    show (2 : ℕ) - 1 = 1 by decide, one_pow, mul_one] using
-    (Cslib.Code.card_filter_hammingDist_eq_choose_mul_pow (ι := Fin n)
-      (β := fun _ => ZMod 2) (q := 2) (fun _ => ZMod.card 2) (0 : Fin n → ZMod 2) w)
-
-private theorem weight_le_length {n : ℕ} (b : Fin n → ZMod 2) :
-    hammingWeight b ≤ n := by
-  calc
-    hammingWeight b ≤ Fintype.card (Fin n) := by
-      rw [hammingWeight_eq_card_filter, ← card_univ]
-      exact card_filter_le _ _
-    _ = n := Fintype.card_fin n
-
-private theorem weight_pos_of_ne_zero {n : ℕ} {b : Fin n → ZMod 2} (hb : b ≠ 0) :
-    0 < hammingWeight b := Nat.pos_of_ne_zero (by
-  rwa [hammingWeight_eq_hammingNorm, ne_eq, hammingNorm_eq_zero])
 
 private theorem exp_lt_weight_small_bound {n w : ℕ} (hn : 2 ≤ n) {N : ℝ}
     (hN : 32 * Real.log n ≤ N) :
@@ -132,57 +114,29 @@ private theorem sum_nonzero_inv_pow_weight_le {n : ℕ} (hn : 2 ≤ n) :
     (∑ b ∈ (univ : Finset (Fin n → ZMod 2)).filter (· ≠ 0),
       ((n : ℝ)⁻¹) ^ (2 * hammingWeight b)) ≤ 2 / (n : ℝ) := by
   classical
-  let s := (univ : Finset (Fin n → ZMod 2)).filter (· ≠ 0)
   let r : ℝ := (n : ℝ)⁻¹
-  let w : (Fin n → ZMod 2) → ℕ := hammingWeight
-  have hr0 : 0 ≤ r := inv_nonneg.mpr (Nat.cast_nonneg n)
-  have hnr : (2 : ℝ) ≤ n := by exact_mod_cast hn
-  have hnz : (n : ℝ) ≠ 0 := by linarith
-  have hrhalf : r ≤ 1 / 2 := by
-    simpa only [r, one_div] using (inv_le_inv₀ (by linarith) (by norm_num)).2 hnr
-  have hmaps : (s : Set (Fin n → ZMod 2)).MapsTo (fun b => w b - 1) (range n) := by
-    intro b hb
-    have hb' : b ≠ 0 := (mem_filter.1 hb).2
-    exact mem_range.2 (by
-      have hp := weight_pos_of_ne_zero hb'
-      have hwle := weight_le_length b
-      dsimp only [w]
-      omega)
-  change (∑ b ∈ s, r ^ (2 * w b)) ≤ _
-  rw [← sum_fiberwise_of_maps_to hmaps]
-  calc
-    (∑ j ∈ range n, ∑ b ∈ s.filter (fun b => w b - 1 = j), r ^ (2 * w b)) ≤
-        ∑ j ∈ range n, r ^ (j + 1) := by
-      refine sum_le_sum fun j _ => ?_
-      let fiber := s.filter (fun b => w b - 1 = j)
-      have hfiber (b) (hb : b ∈ fiber) : w b = j + 1 := by
-        obtain ⟨hb₁, hb₂⟩ := mem_filter.1 hb
-        have hp := weight_pos_of_ne_zero (mem_filter.1 hb₁).2
-        dsimp only [w] at hb₂ ⊢
-        omega
-      have hcard : fiber.card ≤ n ^ (j + 1) := by
-        have hsub : fiber ⊆ (univ : Finset (Fin n → ZMod 2)).filter
-            (fun b => hammingWeight b = j + 1) :=
-          fun b hb => mem_filter.2 ⟨mem_univ _, hfiber b hb⟩
-        exact (card_le_card hsub).trans (by rw [weight_sphere_card]; exact Nat.choose_le_pow _ _)
-      calc (∑ b ∈ fiber, r ^ (2 * w b)) = (fiber.card : ℝ) * r ^ (2 * (j + 1)) := by
-              rw [sum_congr rfl (fun b hb => by rw [hfiber b hb]), sum_const, nsmul_eq_mul]
-        _ ≤ (n : ℝ) ^ (j + 1) * r ^ (2 * (j + 1)) := by
-              exact mul_le_mul_of_nonneg_right (by exact_mod_cast hcard) (pow_nonneg hr0 _)
-        _ = r ^ (j + 1) := by
-              rw [show 2 * (j + 1) = (j + 1) + (j + 1) by omega, pow_add r,
-                ← mul_assoc, ← mul_pow, show (n : ℝ) * r = 1 from mul_inv_cancel₀ hnz,
-                one_pow, one_mul]
-    _ ≤ ∑ j ∈ range n, r * (1 / (2 : ℝ)) ^ j := by
-      refine sum_le_sum fun j _ => ?_
-      rw [pow_succ, mul_comm]
-      exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hr0 hrhalf _) hr0
-    _ ≤ 2 / (n : ℝ) := by
-      rw [← mul_sum]
-      calc
-        r * (∑ j ∈ range n, (1 / (2 : ℝ)) ^ j) ≤ r * 2 :=
-          mul_le_mul_of_nonneg_left (sum_geometric_two_le n) hr0
-        _ = 2 / (n : ℝ) := by simp only [r, div_eq_mul_inv, mul_comm]
+  have hn2 : (2 : ℝ) ≤ n := by exact_mod_cast hn
+  have hr : 0 ≤ r := inv_nonneg.mpr (Nat.cast_nonneg _)
+  have hr1 : |r| ≤ 1 := by rw [abs_of_nonneg hr]; exact inv_le_one_of_one_le₀ (by linarith)
+  have hf (b : Fin n → ZMod 2) : r ^ (2 * hammingWeight b) =
+      ∏ i, if b i ≠ 0 then r ^ 2 else 1 := by
+    rw [pow_mul, ← Finset.prod_filter, Finset.prod_const, hammingWeight_eq_card_filter]
+  have htotal : (∑ b : Fin n → ZMod 2, r ^ (2 * hammingWeight b)) = (1 + r ^ 2) ^ n := by
+    simp_rw [hf]
+    rw [← Fintype.prod_sum (fun (_ : Fin n) (a : ZMod 2) => if a ≠ 0 then r ^ 2 else 1)]
+    have hc : (∑ x : ZMod 2, if x ≠ 0 then r ^ 2 else 1) = 1 + r ^ 2 :=
+      (Fin.sum_univ_two _).trans rfl
+    simp only [hc, prod_const, card_univ, Fintype.card_fin]
+  have hnr : (n : ℝ) * r ^ 2 = r := by dsimp only [r]; field_simp
+  have hp : (1 + r ^ 2) ^ n ≤ Real.exp r := by
+    calc
+      (1 + r ^ 2) ^ n ≤ (Real.exp (r ^ 2)) ^ n := pow_le_pow_left₀ (by positivity)
+        (by simpa only [add_comm] using Real.add_one_le_exp (r ^ 2)) _
+      _ = Real.exp r := by rw [← Real.exp_natCast_mul, hnr]
+  rw [filter_ne', sum_erase_eq_sub (mem_univ (0 : Fin n → ZMod 2)), htotal]
+  simp only [hammingWeight_eq_hammingNorm, hammingNorm_zero, mul_zero, pow_zero, div_eq_mul_inv]
+  exact (sub_le_sub_right hp 1).trans ((le_abs_self _).trans (by
+    simpa only [abs_of_nonneg hr] using Real.abs_exp_sub_one_le hr1))
 
 /-- No nonzero input vector maps to a word below its weight-dependent lower threshold. -/
 @[expose] def NoLightCodeword {Q n : ℕ} (A : Matrix (Fin Q) (Fin n) (ZMod 2)) (N : ℝ) : Prop :=
@@ -192,7 +146,8 @@ private theorem sum_nonzero_inv_pow_weight_le {n : ℕ} (hn : 2 ≤ n) :
 /-- For sufficiently many rows and sufficiently large expected column weight, failure of
 `NoLightCodeword` has probability at most `2/n + exp(-n/2)`. -/
 theorem bernoulliMatrixDist_prob_not_noLightCodeword {Q n : ℕ} {p : ℝ} (hp : 0 ≤ p)
-    (hphalf : p ≤ 1 / 2) (hQ : 40 * n ≤ Q) (hN : 32 * Real.log n ≤ (Q : ℝ) * p) :
+    (hphalf : p ≤ 1 / 2) (hnpos : 1 ≤ n) (hQ : 40 * n ≤ Q)
+    (hN : 32 * Real.log n ≤ (Q : ℝ) * p) :
     (bernoulliMatrixDist Q n p hp (by linarith)).prob
         (fun A => ¬ NoLightCodeword A ((Q : ℝ) * p)) ≤
       2 / (n : ℝ) + Real.exp (-(n : ℝ) / 2) := by
@@ -201,31 +156,24 @@ theorem bernoulliMatrixDist_prob_not_noLightCodeword {Q n : ℕ} {p : ℝ} (hp :
   change D.prob (fun A => ¬ NoLightCodeword A ((Q : ℝ) * p)) ≤ _
   by_cases hn : 2 ≤ n
   · let s := (univ : Finset (Fin n → ZMod 2)).filter (· ≠ 0)
-    let r : ℝ := (n : ℝ)⁻¹
     let E := Real.exp (-(Q : ℝ) / 32)
     let P (b : Fin n → ZMod 2) (A : Matrix (Fin Q) (Fin n) (ZMod 2)) :=
       (hammingWeight (A.mulVec b) : ℝ) <
         min ((Q : ℝ) * (p * hammingWeight b) / 4) ((Q : ℝ) / 8)
-    have hfail : D.prob (fun A => ¬ NoLightCodeword A ((Q : ℝ) * p)) =
-        D.prob (fun A => ∃ b ∈ s, P b A) := by
-      apply D.prob_congr
-      intro A
+    have hE : (2 : ℝ) ^ n * E ≤ Real.exp (-(n : ℝ) / 2) := calc
+      _ = Real.exp ((n : ℝ) * Real.log 2 - (Q : ℝ) / 32) := by
+        dsimp only [E]
+        real_log
+      _ ≤ _ := Real.exp_le_exp.mpr (by
+        have hlog : Real.log 2 ≤ 3 / 4 := Real.log_two_lt_d9.le.trans (by norm_num)
+        linarith [mul_le_mul_of_nonneg_left hlog (Nat.cast_nonneg n : (0 : ℝ) ≤ n),
+          (show 40 * (n : ℝ) ≤ Q by exact_mod_cast hQ)])
+    rw [D.prob_congr (Q := fun A => ∃ b ∈ s, P b A) (fun _ => by
       simp only [NoLightCodeword, not_forall, not_le, exists_prop, s, mem_filter, mem_univ,
-        true_and, P, mul_assoc]
-    have hE : (2 : ℝ) ^ n * E ≤ Real.exp (-(n : ℝ) / 2) := by
-      have hlog : Real.log 2 ≤ 3 / 4 := Real.log_two_lt_d9.le.trans (by norm_num)
-      have hlogn := mul_le_mul_of_nonneg_left hlog (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
-      have hQr : 40 * (n : ℝ) ≤ Q := by exact_mod_cast hQ
-      have he : (2 : ℝ) ^ n = Real.exp ((n : ℝ) * Real.log 2) := by
-        rw [Real.exp_natCast_mul, Real.exp_log (by norm_num)]
-      rw [he]
-      dsimp only [E]
-      rw [← Real.exp_add]
-      exact Real.exp_le_exp.mpr (by linarith)
-    rw [hfail]
+        true_and, P, mul_assoc])]
     refine (D.prob_exists_finset_le s P).trans ?_
     calc
-      (∑ b ∈ s, D.prob (P b)) ≤ ∑ b ∈ s, (r ^ (2 * hammingWeight b) + E) := by
+      (∑ b ∈ s, D.prob (P b)) ≤ ∑ b ∈ s, (((n : ℝ)⁻¹) ^ (2 * hammingWeight b) + E) := by
         refine sum_le_sum fun b _ => ?_
         refine (bernoulliMatrixDist_prob_lt_min_weight (Q := Q) hp hphalf b).trans ?_
         split_ifs
@@ -244,35 +192,44 @@ theorem bernoulliMatrixDist_prob_not_noLightCodeword {Q n : ℕ} {p : ℝ} (hp :
             rw [sum_const, card_univ, Fintype.card_fun, Fintype.card_fin, ZMod.card, nsmul_eq_mul]
             norm_cast
           _ ≤ _ := hE
-  · refine (D.prob_le_one _).trans ?_
-    interval_cases n
-    · norm_num
-    · norm_num
-      linarith [Real.exp_pos (-(1 : ℝ) / 2)]
+  · interval_cases n
+    exact (D.prob_le_one _).trans (by linarith [Real.exp_pos (-(1 : ℝ) / 2)])
 
-
-/-- The mass of a matrix under the independent Bernoulli distribution is the product of
-its entry masses. -/
-theorem bernoulliMatrixDist_pmf_eq_prod {Q n : ℕ} {p : ℝ} (hp : 0 ≤ p) (hp1 : p ≤ 1)
-    (A : Matrix (Fin Q) (Fin n) (ZMod 2)) :
-    (bernoulliMatrixDist Q n p hp hp1).pmf A =
-      ∏ i, ∏ j, if A i j = 0 then 1 - p else p := by
-  change
-    (FinDist.pi (fun _ : Fin Q => bernoulliVecDist n p hp hp1)).pmf
-      (fun i : Fin Q => fun j : Fin n => A i j) = _
-  rw [FinDist.pi_pmf]
-  simp only [bernoulliVecDist, FinDist.pi_pmf, bernoulliDist]
-
-open scoped Classical in
-/-- Finite-sum form of the sparse Bernoulli matrix bound, using the matrix's entry weights. -/
-theorem sum_bernoulliWeight_not_noLightCodeword_le {Q n : ℕ} {p : ℝ} (hp : 0 ≤ p)
-    (hphalf : p ≤ 1 / 2) (hQ : 40 * n ≤ Q)
-    (hN : 32 * Real.log n ≤ (Q : ℝ) * p) :
-    (∑ A ∈ univ.filter (fun A : Matrix (Fin Q) (Fin n) (ZMod 2) =>
-        ¬ NoLightCodeword A ((Q : ℝ) * p)), ∏ i, ∏ j, if A i j = 0 then 1 - p else p) ≤
-      2 / (n : ℝ) + Real.exp (-(n : ℝ) / 2) := by
+/-- The explicit probability bound is less than one at these sparse parameters, so a matrix
+satisfying the lower bound actually exists. -/
+private example : ∃ A : Matrix (Fin 256) (Fin 3) (ZMod 2), NoLightCodeword A 64 := by
   classical
-  simpa only [FinDist.prob, sum_filter, bernoulliMatrixDist_pmf_eq_prod] using
-    bernoulliMatrixDist_prob_not_noLightCodeword hp hphalf hQ hN
+  let D := bernoulliMatrixDist 256 3 (1 / 4) (by norm_num) (by norm_num)
+  have hlog : Real.log (3 : ℝ) ≤ 2 := by
+    linarith [Real.log_le_sub_one_of_pos (x := (3 : ℝ)) (by norm_num)]
+  have hN : 32 * Real.log (↑(3 : ℕ)) ≤ (↑(256 : ℕ) : ℝ) * (1 / 4) := by
+    push_cast
+    linarith
+  have hbound : D.prob (fun A => ¬ NoLightCodeword A 64) ≤
+      2 / (3 : ℝ) + Real.exp (-(3 : ℝ) / 2) := by
+    have h := bernoulliMatrixDist_prob_not_noLightCodeword (Q := 256) (n := 3)
+      (p := 1 / 4) (by norm_num) (by norm_num) (by decide) (by decide) hN
+    norm_num at h ⊢
+    exact h
+  have hsmall : Real.exp (-(3 : ℝ) / 2) < 1 / 3 := by
+    rw [show -(3 : ℝ) / 2 = -(3 / 2) by ring, Real.exp_neg, ← one_div]
+    apply (div_lt_iff₀ (Real.exp_pos _)).2
+    have h := Real.quadratic_le_exp_of_nonneg (x := (3 / 2 : ℝ)) (by norm_num)
+    linarith
+  simpa only [not_not] using D.exists_not_of_prob_lt_one (hbound.trans_lt (by linarith))
+
+-- The zero matrix fails the property for the nonzero one-bit input.
+private example : ¬ NoLightCodeword (0 : Matrix (Fin 1) (Fin 1) (ZMod 2)) 1 := by
+  intro h
+  let b : Fin 1 → ZMod 2 := fun _ => 1
+  have hb : b ≠ 0 := fun he => (by decide : (1 : ZMod 2) ≠ 0) (congrFun he 0)
+  have hw : hammingWeight b = 1 := by
+    rw [hammingWeight_eq_card_filter]
+    decide
+  have hz : hammingWeight (0 : Fin 1 → ZMod 2) = 0 := by
+    rw [hammingWeight_eq_hammingNorm, hammingNorm_zero]
+  have hh := h b hb
+  rw [Matrix.zero_mulVec, hw, hz] at hh
+  norm_num at hh
 
 end Cslib.Circuits.Linear.MatroidGirthLB

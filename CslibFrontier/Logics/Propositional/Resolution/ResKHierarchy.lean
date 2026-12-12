@@ -2098,8 +2098,9 @@ theorem resolution_vs_res2_exponential_separation {n : ℕ} (hn : 1 ≤ n) :
 /-- **Superpolynomial `Res(k) ⊊ Res(k + 1)` hierarchy separation**: for every `k ≥ 1` and every
 polynomial degree `d : ℕ`, for all sufficiently large `n`, `resKHierarchyCNF k n` has a cubic
 `Res(k + 1)` refutation (`≤ resKUpperConst k * n ^ 3`) yet no DAG-like `Res(k)` refutation of
-size `≤ n ^ d`. -/
-theorem resK_strict_hierarchy_superpolynomial {k : ℕ} (hk : 1 ≤ k) (d : ℕ) :
+size `≤ n ^ d`. The positive-level guard records the non-vacuous scope of the registered
+hierarchy separation; it is not needed to show that the denominator is positive. -/
+theorem resK_strict_hierarchy_superpolynomial {k : ℕ} (_hk : 1 ≤ k) (d : ℕ) :
     ∃ n₀ : ℕ, ∀ n ≥ n₀,
       ¬ (resKHierarchyCNF k n).Satisfiable ∧
       (∀ c ∈ resKHierarchyCNF k n, c.width ≤ 3 * (k + 1)) ∧
@@ -2107,10 +2108,10 @@ theorem resK_strict_hierarchy_superpolynomial {k : ℕ} (hk : 1 ≤ k) (d : ℕ)
       ¬ ResK.RefutableInSize k (resKHierarchyCNF k n) (n ^ d) := by
   let D := 3 * xorHeightConst k
   have hDpos : 1 ≤ D := by
-    dsimp only [D, xorHeightConst]
-    exact Nat.mul_pos (by decide)
-      (Nat.mul_pos (Nat.pow_pos (Nat.add_pos_left hk 2))
-        (Nat.pow_pos (Nat.mul_pos (by decide) (Nat.add_pos_left hk 1))))
+    have : 0 < D := by
+      simp only [D, xorHeightConst]
+      positivity
+    omega
   obtain ⟨m₀, hm₀⟩ := Filter.eventually_atTop.mp
     (eventually_mul_add_one_pow_lt_pow (((2 * D + 4 : ℕ) : ℝ) ^ d) d (by norm_num : (1 : ℝ) < 2))
   refine ⟨max 8 (2 * (D * m₀ + 2)), fun n hn => ?_⟩
